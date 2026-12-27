@@ -1,0 +1,63 @@
+{% extends "scorer/base.html" %}
+{% block title %}Add transaction{% endblock %}
+
+{% block content %}
+<div class="narrow">
+  <div class="heading">
+    <h1>Add a transaction</h1>
+    <p>It is scored as soon as you save it.</p>
+  </div>
+
+  <p class="examples">Fill in an example:
+    <button type="button" class="link" data-example="normal">normal payment</button>
+    <button type="button" class="link" data-example="risky">suspicious payment</button>
+  </p>
+
+  <form method="post" class="stack grid">
+    {% csrf_token %}
+    {% for field in form %}
+      <div class="field">
+        {{ field.label_tag }}
+        {{ field }}
+        {% for error in field.errors %}<p class="error" id="{{ field.auto_id }}_error">{{ error }}</p>{% endfor %}
+      </div>
+    {% endfor %}
+    <button class="button">Score transaction</button>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ customers|json_script:"customers" }}
+<script>
+  const customers = JSON.parse(document.getElementById("customers").textContent);
+  const input = (name) => document.getElementById("id_" + name);
+
+  // datetime-local fields need the local time as YYYY-MM-DDTHH:MM
+  function forInput(date) {
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  }
+
+  // The most recent time the clock showed this hour, so it is never in the future
+  function latest(hour, minute) {
+    const date = new Date();
+    date.setHours(hour, minute, 0, 0);
+    if (date > new Date()) date.setDate(date.getDate() - 1);
+    return forInput(date);
+  }
+
+  document.querySelectorAll("[data-example]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const customer = customers.find((c) => c.id === Number(input("customer").value)) || customers[0];
+      const risky = button.dataset.example === "risky";
+      input("customer").value = customer.id;
+      input("amount").value = risky ? customer.usual * 20 : customer.usual;
+      input("merchant").value = risky ? "Electronics store" : "Grocery store";
+      input("city").value = customer.city;
+      input("device").value = risky ? "Unknown laptop" : customer.device;
+      input("time").value = risky ? latest(2, 45) : latest(11, 0);
+    });
+  });
+</script>
+{% endblock %}

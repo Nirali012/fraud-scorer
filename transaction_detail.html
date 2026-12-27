@@ -1,0 +1,68 @@
+{% extends "scorer/base.html" %}
+{% load money %}
+{% block title %}Transaction {{ txn.id }}{% endblock %}
+
+{% block content %}
+<div class="heading">
+  <h1>{{ txn.amount|inr }} from {{ txn.customer.name }}</h1>
+  <p>Transaction {{ txn.id }}, paid to {{ txn.merchant }} on {{ txn.time|date:"j F Y, g:i A" }}</p>
+</div>
+
+<section aria-labelledby="score-title">
+  <div class="section-head">
+    <h2 id="score-title">Risk score: {{ txn.score }} out of 100</h2>
+    {% include "scorer/_status.html" with status=txn.status %}
+  </div>
+  <div class="big-ruler {{ txn.status }}" aria-hidden="true">
+    <div class="track">{% for reason in txn.reasons.all %}<span style="width: {{ reason.points }}%">+{{ reason.points }}</span>{% endfor %}</div>
+    <span class="tick" style="left: 0">0</span>
+    <span class="tick" style="left: {{ review_from }}%">{{ review_from }}<em>Review</em></span>
+    <span class="tick" style="left: {{ block_from }}%">{{ block_from }}<em>Block</em></span>
+    <span class="tick" style="left: 100%">100</span>
+  </div>
+  <ol class="reasons">
+    {% for reason in txn.reasons.all %}
+      <li><span>{{ reason.name }}</span><b>+{{ reason.points }}</b></li>
+    {% empty %}
+      <li><span>No rules fired. This looks like the customer's normal behaviour.</span></li>
+    {% endfor %}
+  </ol>
+</section>
+
+<div class="split even">
+  <section aria-labelledby="compare-title">
+    <div class="section-head"><h2 id="compare-title">Compared with usual</h2></div>
+    <table class="compare">
+      <thead><tr><td></td><th scope="col">This time</th><th scope="col">Usually</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Amount</th><td>{{ txn.amount|inr }}</td><td>{% if usual %}About {{ usual.amount|inr }}, never above {{ usual.highest|inr }}{% else %}No earlier payments{% endif %}</td></tr>
+        <tr><th scope="row">City</th><td>{{ txn.city }}</td><td>{{ usual.cities|default:"Not known yet" }}</td></tr>
+        <tr><th scope="row">Device</th><td>{{ txn.device }}</td><td>{{ usual.devices|default:"Not known yet" }}</td></tr>
+      </tbody>
+    </table>
+    {% if usual %}<p class="quiet">From {{ usual.count }} earlier payment{{ usual.count|pluralize }} that {{ usual.count|pluralize:"was,were" }} approved or marked safe.</p>{% endif %}
+  </section>
+
+  <section aria-labelledby="decision-title">
+    <div class="section-head"><h2 id="decision-title">Decision</h2></div>
+    {% if txn.status == "approved" %}
+      <p>Approved automatically, because the score is below {{ review_from }}.</p>
+    {% elif alert.decision %}
+      <p>Marked as <b>{{ alert.decision }}</b>{% if alert.reviewed_by %} by {{ alert.reviewed_by }}{% endif %} on {{ alert.reviewed_at|date:"j F Y, g:i A" }}.</p>
+      <p>{{ alert.notes|default:"No notes were added." }}</p>
+    {% else %}
+      <form method="post" class="stack">
+        {% csrf_token %}
+        <div class="field">
+          <label for="notes">Notes (optional)</label>
+          <textarea id="notes" name="notes" rows="3" maxlength="500"></textarea>
+        </div>
+        <div class="actions">
+          <button class="button danger" name="decision" value="fraud">Mark as fraud</button>
+          <button class="button outline" name="decision" value="safe">Mark as safe</button>
+        </div>
+      </form>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

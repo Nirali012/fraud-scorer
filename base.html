@@ -1,0 +1,36 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Dashboard{% endblock %} | Fraud Scorer</title>
+  <link rel="icon" href="{% static 'scorer/icon.svg' %}">
+  <link rel="stylesheet" href="{% static 'scorer/style.css' %}">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  {% block header %}
+  {% with page_name=request.resolver_match.url_name %}
+  <header class="topbar">
+    <a class="brand" href="{% url 'dashboard' %}"><img src="{% static 'scorer/icon.svg' %}" alt="" width="28" height="28">Fraud Scorer</a>
+    <nav aria-label="Main">
+      <a href="{% url 'dashboard' %}" {% if page_name == "dashboard" %}aria-current="page"{% endif %}>Dashboard</a>
+      <a href="{% url 'alerts' %}" {% if page_name == "alerts" %}aria-current="page"{% endif %}>Alerts{% if open_alert_count %} <span class="count">{{ open_alert_count }}</span>{% endif %}</a>
+      <a href="{% url 'transactions' %}" {% if page_name == "transactions" %}aria-current="page"{% endif %}>Transactions</a>
+      {% if user.is_staff %}<a href="{% url 'admin:index' %}">Database</a>{% endif %}
+    </nav>
+    <a class="button small" href="{% url 'new_transaction' %}">Add transaction</a>
+    <form class="signout" method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Sign out</button></form>
+  </header>
+  {% endwith %}
+  {% endblock %}
+
+  <main id="main">
+    {% for message in messages %}
+      <p class="message {{ message.tags }}" role="status">{{ message }}</p>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

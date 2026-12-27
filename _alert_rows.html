@@ -1,0 +1,16 @@
+{% load money %}
+<ul class="alert-rows">
+  {% for txn in rows %}
+  <li>
+    <a href="{% url 'transaction_detail' txn.id %}">
+      <span class="who"><b>{{ txn.customer.name }}</b> <span>{{ txn.amount|inr }} to {{ txn.merchant }}</span></span>
+      <span class="why">{% for reason in txn.reasons.all %}{{ reason.name }}{% if not forloop.last %}; {% endif %}{% endfor %}</span>
+      <span class="when">{{ txn.time|date:"j M, g:i A" }}</span>
+      {% include "scorer/_score.html" %}
+      {% include "scorer/_status.html" with status=txn.status %}
+    </a>
+  </li>
+  {% empty %}
+  <li class="empty">Every alert has been reviewed. New ones appear here when a score reaches 40.</li>
+  {% endfor %}
+</ul>

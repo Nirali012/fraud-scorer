@@ -1,0 +1,96 @@
+{% extends "scorer/base.html" %}
+{% load money %}
+
+{% block content %}
+<div class="heading">
+  <h1>{% if alerts %}{{ alerts|length }} transaction{{ alerts|length|pluralize }} need{{ alerts|length|pluralize:"s," }} a decision{% else %}No transactions need a decision{% endif %}</h1>
+  {% if total %}<p>{{ total }} transaction{{ total|pluralize }} scored in the 24 hours up to {{ end|date:"j M, g:i A" }}</p>{% else %}<p>No transactions yet. Add one to see its score here.</p>{% endif %}
+</div>
+
+<section aria-labelledby="chart-title">
+  <div class="section-head">
+    <h2 id="chart-title">Risk score of each transaction</h2>
+    <ul class="legend">
+      <li><i class="mark approved"></i>Approved <b>{{ counts.approved|default:0 }}</b></li>
+      <li><i class="mark review"></i>Review <b>{{ counts.review|default:0 }}</b></li>
+      <li><i class="mark blocked"></i>Blocked <b>{{ counts.blocked|default:0 }}</b></li>
+    </ul>
+  </div>
+
+  <div class="chart-scroll" tabindex="0" role="group" aria-label="Chart of risk score by time. The same data is on the Transactions page.">
+    <div class="chart">
+      <div class="plot">
+        <span class="axis" style="bottom: 0">0</span>
+        <span class="axis" style="bottom: {{ review_from }}%">Review {{ review_from }}</span>
+        <span class="axis" style="bottom: {{ block_from }}%">Block {{ block_from }}</span>
+        <span class="axis" style="bottom: 100%">100</span>
+        {% for band in night %}
+          <span class="night" style="left: {{ band.left }}%; width: {{ band.width }}%">{% if band.width > 12 %}Midnight to 5 AM{% endif %}</span>
+        {% endfor %}
+        <span class="line" style="bottom: {{ review_from }}%"></span>
+        <span class="line" style="bottom: {{ block_from }}%"></span>
+        {% for dot in dots %}
+          <a class="dot" href="{% url 'transaction_detail' dot.txn.id %}"
+             style="left: {{ dot.left }}%; bottom: calc({{ dot.txn.score }}% + {{ dot.lift }}px)"
+             data-title="{{ dot.txn.customer.name }}, {{ dot.txn.amount|inr }}"
+             data-info="{{ dot.txn.time|date:'g:i A' }}, score {{ dot.txn.score }}"
+             aria-label="{{ dot.txn.customer.name }}, {{ dot.txn.amount|inr }}, score {{ dot.txn.score }}"><i class="mark {{ dot.txn.status }}"></i></a>
+        {% endfor %}
+        {% for hour in hours %}<span class="hour" style="left: {{ hour.left }}%">{{ hour.label }}</span>{% endfor %}
+        <div class="tip" id="tip" hidden></div>
+      </div>
+    </div>
+  </div>
+  <p class="quiet chart-note">Select a dot to open the transaction. Dots with the same score and a similar time are stacked slightly so you can see each one.</p>
+</section>
+
+<div class="split">
+  <section aria-labelledby="alerts-title">
+    <div class="section-head">
+      <h2 id="alerts-title">Waiting for review</h2>
+      <a href="{% url 'alerts' %}">See all alerts</a>
+    </div>
+    {% include "scorer/_alert_rows.html" with rows=alerts|slice:":5" %}
+  </section>
+
+  <section aria-labelledby="reasons-title">
+    <div class="section-head"><h2 id="reasons-title">Why points were added</h2></div>
+    <dl class="bars">
+      {% for reason in reasons %}
+        <dt>{{ reason.name }}</dt>
+        <dd><span class="bar"><span style="width: {{ reason.width }}%"></span></span><b>{{ reason.count }}</b></dd>
+      {% empty %}
+        <dt>No rules fired in this period.</dt>
+      {% endfor %}
+    </dl>
+    <p class="quiet">Transactions in the same 24 hours. One transaction can have several reasons.</p>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Show a small label when a dot is hovered or focused
+  const tip = document.getElementById("tip");
+  const plot = tip.parentElement;
+
+  function show(dot) {
+    const title = document.createElement("b");
+    title.textContent = dot.dataset.title;
+    tip.replaceChildren(title, dot.dataset.info);
+    tip.hidden = false;
+    const half = tip.offsetWidth / 2;
+    const x = Math.min(Math.max(dot.offsetLeft, half), plot.offsetWidth - half);
+    const above = dot.offsetTop - tip.offsetHeight - 14;
+    tip.style.left = x + "px";
+    tip.style.top = (above < -30 ? dot.offsetTop + 26 : above) + "px";
+  }
+
+  document.querySelectorAll(".dot").forEach((dot) => {
+    dot.addEventListener("mouseenter", () => show(dot));
+    dot.addEventListener("focus", () => show(dot));
+    dot.addEventListener("mouseleave", () => { tip.hidden = true; });
+    dot.addEventListener("blur", () => { tip.hidden = true; });
+  });
+</script>
+{% endblock %}

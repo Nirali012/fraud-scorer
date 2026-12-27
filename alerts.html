@@ -1,0 +1,37 @@
+{% extends "scorer/base.html" %}
+{% load money %}
+{% block title %}Alerts{% endblock %}
+
+{% block content %}
+<div class="heading">
+  <h1>Alerts</h1>
+  <p>Highest risk first. Open one to see its reasons and decide.</p>
+</div>
+
+<section aria-labelledby="open-title">
+  <div class="section-head"><h2 id="open-title">Waiting for review ({{ alerts|length }})</h2></div>
+  {% include "scorer/_alert_rows.html" with rows=alerts %}
+</section>
+
+<section aria-labelledby="done-title">
+  <div class="section-head"><h2 id="done-title">Reviewed ({{ reviewed|length }})</h2></div>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Customer</th><th class="num">Amount</th><th>Decision</th><th>Reviewed by</th><th>Notes</th></tr></thead>
+      <tbody>
+        {% for txn in reviewed %}
+        <tr>
+          <td><a href="{% url 'transaction_detail' txn.id %}">{{ txn.customer.name }}</a></td>
+          <td class="num">{{ txn.amount|inr }}</td>
+          <td>{% if txn.alert.decision == "fraud" %}Fraud{% else %}Safe{% endif %}</td>
+          <td>{{ txn.alert.reviewed_by|default:"Sample data" }}</td>
+          <td class="wrap">{{ txn.alert.notes|default:"No notes" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5">Alerts you decide on will be listed here.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

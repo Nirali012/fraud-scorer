@@ -1,0 +1,57 @@
+{% extends "scorer/base.html" %}
+{% load money %}
+{% block title %}Transactions{% endblock %}
+
+{% block content %}
+<div class="heading">
+  <h1>Transactions</h1>
+  <p>{{ page.paginator.count }} found, newest first</p>
+</div>
+
+<form class="filters" method="get">
+  <div class="field">
+    <label for="q">Search by customer, shop, city or number</label>
+    <input id="q" name="q" type="search" value="{{ query }}">
+  </div>
+  <div class="field">
+    <label for="status">Status</label>
+    <select id="status" name="status">
+      {% for value, label in statuses %}<option value="{{ value }}" {% if value == status %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <button class="button">Search</button>
+  {% if query or status %}<a href="{% url 'transactions' %}">Clear search</a>{% endif %}
+</form>
+
+<div class="table-scroll">
+  <table>
+    <thead>
+      <tr><th>Number</th><th>Customer</th><th class="num">Amount</th><th>Paid to</th><th>City</th><th>Time</th><th>Score</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+      {% for txn in page %}
+      <tr>
+        <td><a href="{% url 'transaction_detail' txn.id %}">{{ txn.id }}</a></td>
+        <td>{{ txn.customer.name }}</td>
+        <td class="num">{{ txn.amount|inr }}</td>
+        <td>{{ txn.merchant }}</td>
+        <td>{{ txn.city }}</td>
+        <td>{{ txn.time|date:"j M, g:i A" }}</td>
+        <td>{% include "scorer/_score.html" %}</td>
+        <td>{% include "scorer/_status.html" with status=txn.status %}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="8">No transactions match. Try a shorter search or choose All.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if page.paginator.num_pages > 1 %}
+<nav class="pages" aria-label="Pages">
+  {% if page.has_previous %}<a href="?q={{ query|urlencode }}&amp;status={{ status }}&amp;page={{ page.previous_page_number }}">Newer</a>{% endif %}
+  <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a href="?q={{ query|urlencode }}&amp;status={{ status }}&amp;page={{ page.next_page_number }}">Older</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}
